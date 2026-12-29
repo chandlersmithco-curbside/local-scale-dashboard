@@ -1,0 +1,11 @@
+--- a/src/runtime/loop.ts
++++ b/src/runtime/loop.ts
+@@ -7,7 +7,7 @@
+ const log = createLogger('Sync');
+ 
+ const BACKOFF_INITIAL_MS = 5_000;
+-const BACKOFF_MAX_MS = 60_000;
++const BACKOFF_MAX_MS = 5_000; // LOCAL PATCH (scale-dashboard): keep rescanning every 5 s so a waking scale is caught quickly (was 60_000)
+ 
+ export interface ReadingSource {
+   start?(): Promise<void>;

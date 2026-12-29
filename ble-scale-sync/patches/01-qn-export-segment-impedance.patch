@@ -1,0 +1,47 @@
+--- a/src/scales/qn-scale/own-composition.ts
++++ b/src/scales/qn-scale/own-composition.ts
+@@ -183,6 +183,24 @@
+  * for a muscular body. On the 20-byte dialect the set also carries the scale's
+  * skeletal muscle percentage (`exportsSkeletalMuscle`).
+  */
++/**
++ * LOCAL PATCH (scale-dashboard): the measured per-segment impedances of a pin as
++ * flat payload keys, for weigh-ins where the scale's own composition is not
++ * used (e.g. a second household user). Only real measurements are kept.
++ */
++export function pinSegmentKeys(pin: ScaleCompositionPin): Record<string, number> {
++  const o = pin.result?.original;
++  const out: Record<string, number> = {};
++  if (!Array.isArray(o) || o.length < 10) return out;
++  const names = ['LeftArm', 'RightArm', 'LeftLeg', 'RightLeg', 'Trunk'];
++  names.forEach((n, i) => {
++    for (const [f, v] of [['20kHz', o[i * 2]], ['100kHz', o[i * 2 + 1]]] as const) {
++      if (typeof v === 'number' && v > 0 && v < 6553.5) out[`impedance${n}${f}`] = Math.round(v * 100) / 100;
++    }
++  });
++  return out;
++}
++
+ export function scaleCompositionPayload(
+   pin: ScaleCompositionPin,
+   reading: ScaleReading,
+@@ -220,6 +238,19 @@
+   // buildPayload exports it only next to the accepted body fat and inside its
+   // band, and never estimates it (#497).
+   if (pin.exportsSkeletalMuscle) set.skeletalMuscle = pin.composition.skeletalMuscle;
++  // LOCAL PATCH (scale-dashboard): also export the measured per-segment
++  // impedances (LH/RH/LF/RF/T at 20 and 100 kHz) so the dashboard can estimate
++  // lean mass by body region. Order follows EIGHT_CHANNEL_ORDER.
++  const o = pin.result.original;
++  if (Array.isArray(o) && o.length >= 10) {
++    set.segmentImpedance = {
++      leftArm: { at20kHz: o[0], at100kHz: o[1] },
++      rightArm: { at20kHz: o[2], at100kHz: o[3] },
++      leftLeg: { at20kHz: o[4], at100kHz: o[5] },
++      rightLeg: { at20kHz: o[6], at100kHz: o[7] },
++      trunk: { at20kHz: o[8], at100kHz: o[9] },
++    };
++  }
+   bleLog.info("QN: using the scale's own body composition for this weigh-in (#331)");
+   bleLog.debug(
+     'QN: ' +

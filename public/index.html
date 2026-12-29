@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scale</title>
+<script src="/chart.js"></script>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#15202b; --muted:#6b7684; --line:#e3e7ec; --accent:#2a6fdb;
+          --good:#1a7f4b; --bad:#c2410c; --warn:#b7791f; --zl:#9ec5f8; --zn:#5cc39a; --zo:#f2b45c; --zv:#e5735a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1419; --card:#1a2129; --ink:#e7ecf1; --muted:#8b97a5; --line:#2a333d; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:14px 16px 8px; }
+  h1 { font-size:18px; margin:0 0 10px; font-weight:650; }
+  .tabs { display:flex; gap:8px; }
+  .tab { flex:1; padding:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; font-weight:600; font-size:15px; }
+  .tab.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  main { padding:8px 16px 40px; max-width:900px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:12px 0; }
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  @media (min-width:640px){ .stats { grid-template-columns:repeat(4,1fr); } }
+  .stat .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .stat .val { font-size:24px; font-weight:700; margin-top:2px; }
+  .stat .val small { font-size:13px; font-weight:500; color:var(--muted); }
+  .stat .chg { font-size:12px; color:var(--muted); margin-top:2px; }
+  .down { color:var(--good); } .up { color:var(--bad); }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .ranges button { border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:8px; padding:4px 9px; font-size:13px; }
+  .ranges button.on { color:var(--ink); border-color:var(--ink); }
+  h2 { font-size:15px; margin:0; }
+  .sub { color:var(--muted); font-size:12px; margin-top:2px; }
+  .chartbox { position:relative; height:220px; margin-top:10px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 4px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { font-size:11px; color:var(--muted); }
+  .alert { background:#fff4e5; border-color:#f5c77e; color:#5c3b00; }
+  @media (prefers-color-scheme: dark) { .alert { background:#3a2a10; border-color:#7a5a20; color:#f5dfb5; } }
+  .btn { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px; padding:6px 10px; font-size:13px; margin:2px; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .empty { color:var(--muted); text-align:center; padding:30px 0; }
+  details summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  footer { color:var(--muted); font-size:12px; text-align:center; margin-top:20px; }
+  a { color:var(--accent); }
+  /* assessment bars */
+  .as { display:grid; grid-template-columns: 110px 1fr 74px; gap:4px 10px; align-items:center; margin-top:12px; }
+  .as .name { font-size:13px; font-weight:600; }
+  .as .name small { display:block; font-weight:400; color:var(--muted); font-size:11px; }
+  .bar { position:relative; height:10px; border-radius:5px; display:flex; overflow:visible; }
+  .bar span { height:100%; }
+  .bar span:first-child { border-radius:5px 0 0 5px; } .bar span:last-of-type { border-radius:0 5px 5px 0; }
+  .bar .mk { position:absolute; top:-5px; width:3px; height:20px; background:var(--ink); border-radius:2px; transform:translateX(-1px); }
+  .ticks { position:relative; height:13px; font-size:10px; color:var(--muted); }
+  .ticks i { position:absolute; transform:translateX(-50%); font-style:normal; }
+  .as .v { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; font-size:14px; }
+  .as .v small { display:block; font-weight:600; font-size:11px; }
+  .st-low { color:#3b82c4; } .st-normal { color:var(--good); } .st-over { color:var(--warn); } .st-very { color:var(--bad); }
+  /* goals */
+  .goalform { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-top:10px; }
+  .goalform label { font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+  .goalform input { width:110px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font-size:15px; }
+  .prog { height:10px; background:var(--line); border-radius:5px; margin-top:12px; overflow:hidden; }
+  .prog div { height:100%; background:var(--accent); }
+  /* body regions */
+  .body { display:grid; grid-template-columns: 1fr 1.2fr 1fr; gap:8px; margin-top:12px; text-align:center; }
+  .seg { border:1px solid var(--line); border-radius:12px; padding:10px 6px; }
+  .seg .label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  .seg .val { font-size:20px; font-weight:700; }
+  .seg .val small { font-size:12px; color:var(--muted); font-weight:500; }
+  .seg .chg { font-size:11px; color:var(--muted); }
+  .trunk { grid-row: span 2; display:flex; flex-direction:column; justify-content:center; }
+  .balance { margin-top:10px; font-size:13px; }
+  .balance div { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--line); }
+  .note { font-size:12px; color:var(--muted); margin-top:10px; }
+  .goalform select { padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font-size:15px; }
+  .goalform input.short { width:70px; }
+  .claim { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Body composition</h1>
+  <div class="tabs" id="tabs"></div>
+</header>
+<main>
+  <div id="unassigned"></div>
+  <div class="card" id="guestCard" style="display:none"></div>
+  <div class="card"><div class="stats" id="stats"></div></div>
+  <div class="card" id="moreCard" style="display:none"><div class="stats" id="more"></div></div>
+
+  <div class="card" id="goalCard"></div>
+  <div class="card" id="assessCard"></div>
+  <div class="card" id="changeCard"></div>
+  <div class="card" id="bodyCard" style="display:none"></div>
+
+  <div class="card">
+    <div class="row"><h2>Weight (lb)</h2>
+      <div class="ranges" id="ranges">
+        <button data-d="30">30d</button><button data-d="90" class="on">90d</button><button data-d="365">1y</button><button data-d="0">All</button>
+      </div>
+    </div>
+    <div class="chartbox"><canvas id="wChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2>Body fat (%)</h2>
+    <div class="chartbox"><canvas id="fChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2>History</h2><a href="/export.csv">Export CSV</a></div>
+    <div id="history"></div>
+  </div>
+  <footer>Stored only on this computer. Ranges are general references, not medical advice.</footer>
+</main>
+
+<script>
+// ---------- reference ranges ----------
+// BMI: WHO / NIH adult categories.
+// Body fat %: Gallagher et al. 2000 (Am J Clin Nutr), healthy ranges by sex and age.
+// Visceral fat: the 1-59 rating these scales use (1-9 normal, 10-14 high, 15+ very high).
+// Water / muscle / skeletal muscle %: ranges printed in an Arboleaf app report (men). Women: not filled in yet.
+const BF_RANGES = {
+  male:   [[20, 39, 8, 20, 25], [40, 59, 11, 22, 28], [60, 79, 13, 25, 30]],
+  female: [[20, 39, 21, 33, 39], [40, 59, 23, 34, 40], [60, 79, 24, 36, 42]],
+};
+const SCALE_RANGES = {
+  male:   { waterPct: [40, 48.9], musclePctOfWeight: [50.8, 62.1], skeletalMusclePct: [30.5, 37.3] },
+  female: {},
+};
+// Lean mass by body region: lean (lb) = k x height(cm)^2 / impedance at 100 kHz (ohm).
+// k was matched to ONE person's Arboleaf app report (one weigh-in), so treat results as estimates.
+// To calibrate for yourself: k = (region lean lb from the app) / (height_cm^2 / your 100 kHz impedance for that region).
+const SEG_K = { arm: 0.07003, leg: 0.16004, trunk: 0.04679 };
+
+let state = { users: [], readings: [], settings: { users: {} }, user: localStorage.getItem('scaleUser') || null, days: 90, showAll: false };
+let wChart, fChart;
+const fmtDate = t => new Date(t).toLocaleDateString(undefined, { month:'short', day:'numeric' });
+const fmtDateTime = t => new Date(t).toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+const f1 = v => v == null || isNaN(v) ? '—' : (Math.round(v*10)/10).toFixed(1);
+const f0 = v => v == null || isNaN(v) ? '—' : String(Math.round(v));
+
+async function load() {
+  const r = await fetch('/api/readings'); const j = await r.json();
+  state.users = j.users; state.readings = j.readings; state.settings = j.settings || { users: {} };
+  if (!state.users.some(u => u.id === state.user)) state.user = state.users[0]?.id;
+  render();
+}
+async function post(url, body) {
+  await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  await load();
+}
+function userObj() { return state.users.find(u => u.id === state.user); }
+function goals() { return (state.settings.users || {})[state.user] || {}; }
+function mine() { return state.readings.filter(r => r.user === state.user).sort((a,b)=>new Date(a.time)-new Date(b.time)); }
+function inRange(list) { if (!state.days) return list; const cut = Date.now() - state.days*864e5; return list.filter(r => new Date(r.time) >= cut); }
+function movingAvg(list, key, n=7) {
+  return list.map((r,i) => { const w = list.slice(Math.max(0,i-n+1), i+1).map(x=>x[key]).filter(v=>v!=null); return w.length ? w.reduce((a,b)=>a+b,0)/w.length : null; });
+}
+function valueAt(list, key, daysAgo) {
+  const target = Date.now() - daysAgo*864e5;
+  const older = list.filter(r => new Date(r.time) <= target && r[key] != null);
+  return older.length ? older[older.length-1][key] : null;
+}
+function change(list, key, daysAgo, invert) {
+  const last = [...list].reverse().find(r => r[key] != null); const then = valueAt(list, key, daysAgo);
+  if (!last || then == null) return '';
+  const d = last[key] - then; const good = invert ? d > 0 : d < 0;
+  const cls = Math.abs(d) < 0.05 ? '' : good ? 'down' : 'up';
+  return `<span class="${cls}">${d>0?'+':''}${f1(d)}</span> vs ${daysAgo}d`;
+}
+const lastWith = (list, k) => [...list].reverse().find(r => r[k] != null);
+function ageAt(u, t) { return new Date(t).getFullYear() - u.birthYear; }
+function bmi(lb, inches) { return lb && inches ? 703*lb/(inches*inches) : null; }
+function bfBand(u, age) { const b = BF_RANGES[u.sex] || BF_RANGES.male; return b.find(x => age >= x[0] && age <= x[1]) || (age < 20 ? b[0] : b[b.length-1]); }
+
+// ---------- derived numbers ----------
+function derive(r, u) {
+  if (!r) return null;
+  const d = { weight: r.weightLb, bmi: bmi(r.weightLb, u.heightIn) };
+  if (r.bodyFatPct != null) { d.fatLb = r.weightLb * r.bodyFatPct / 100; d.leanLb = r.weightLb - d.fatLb; d.bf = r.bodyFatPct; }
+  if (r.muscleMassLb != null) d.musclePct = r.muscleMassLb / r.weightLb * 100;
+  return d;
+}
+function segLean(r, u) {
+  const s = r && r.seg; if (!s) return null;
+  const h2 = Math.pow(u.heightIn * 2.54, 2);
+  const one = (z, k) => z ? k * h2 / z : null;
+  const out = { la: one(s.la100, SEG_K.arm), ra: one(s.ra100, SEG_K.arm), ll: one(s.ll100, SEG_K.leg), rl: one(s.rl100, SEG_K.leg), tr: one(s.tr100, SEG_K.trunk) };
+  return Object.values(out).every(v => v == null) ? null : out;
+}
+function trend(list, days=30) {
+  const cut = Date.now() - days*864e5;
+  const pts = list.filter(r => new Date(r.time) >= cut).map(r => [new Date(r.time).getTime()/864e5, r.weightLb]);
+  if (pts.length < 5 || pts[pts.length-1][0] - pts[0][0] < 10) return null;
+  const n = pts.length, mx = pts.reduce((a,p)=>a+p[0],0)/n, my = pts.reduce((a,p)=>a+p[1],0)/n;
+  const sxy = pts.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0), sxx = pts.reduce((a,p)=>a+(p[0]-mx)**2,0);
+  return sxx ? sxy/sxx*7 : null; // lb per week
+}
+
+// ---------- assessment bar ----------
+// zones: array of [upTo, cls] in ascending order; lo/hi = bar scale
+function barRow(name, sub, value, unit, lo, hi, zones, fmt = f1) {
+  if (value == null || isNaN(value)) return '';
+  const pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  let prev = lo, spans = '', status = zones[zones.length-1];
+  const colors = { low:'var(--zl)', normal:'var(--zn)', over:'var(--zo)', very:'var(--zv)' };
+  const labels = { low:'Under', normal:'Normal', over:'Over', very:'High' };
+  for (const [upTo, cls, label] of zones) {
+    const end = Math.min(upTo, hi);
+    spans += `<span style="width:${pct(end)-pct(prev)}%;background:${colors[cls]}"></span>`;
+    prev = end;
+  }
+  for (const z of zones) { if (value < z[0]) { status = z; break; } }
+  const tf = v => Number.isInteger(v) ? String(v) : fmt(v);
+  const ticks = zones.slice(0, -1).map(z => `<i style="left:${pct(z[0])}%">${tf(z[0])}</i>`).join('');
+  return `<div class="name">${name}${sub ? `<small>${sub}</small>` : ''}</div>
+    <div><div class="bar">${spans}<div class="mk" style="left:${pct(value)}%"></div></div><div class="ticks">${ticks}</div></div>
+    <div class="v">${fmt(value)}${unit}<small class="st-${status[1]}">${status[2] || labels[status[1]]}</small></div>`;
+}
+
+function render() {
+  document.getElementById('tabs').innerHTML = state.users.map(u =>
+    `<button class="tab ${u.id===state.user?'on':''}" data-u="${u.id}">${u.name}</button>`).join('');
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { state.user = b.dataset.u; localStorage.setItem('scaleUser', state.user); render(); });
+
+  const un = state.readings.filter(r => !r.user).slice(-10).reverse();
+  document.getElementById('unassigned').innerHTML = un.length ? `<div class="card alert"><b>${un.length} weigh-in${un.length>1?'s':''} need a person</b>
+    ${un.map(r => `<div class="row" style="margin-top:8px"><span>${fmtDateTime(r.time)} · <b>${f1(r.weightLb)} lb</b></span>
+      <span>${state.users.map(u=>`<button class="btn" onclick="post('/api/assign',{id:'${r.id}',user:'${u.id}'})">${u.name}</button>`).join('')}
+      <button class="btn" onclick="if(confirm('Delete this weigh-in?'))post('/api/delete',{id:'${r.id}'})">Delete</button></span></div>`).join('')}</div>` : '';
+
+  const all = mine(); const list = inRange(all); const u = userObj(); if (!u) return;
+  const last = all[all.length-1];
+  const accent = u.color || '#2a6fdb';
+  document.documentElement.style.setProperty('--accent', accent);
+  const comp = lastWith(all, 'bodyFatPct');
+  const dComp = derive(comp, u);
+
+  // ---- guest profile + claim recent weigh-ins
+  const gcard = document.getElementById('guestCard');
+  if (u.guest) {
+    const ft = Math.floor(u.heightIn / 12), inch = Math.round((u.heightIn - ft*12) * 10) / 10;
+    const others = state.readings.filter(r => r.user !== 'guest' && Date.now() - new Date(r.time) < 6*3600e3).slice(-6).reverse();
+    const nameOf = id => (state.users.find(x => x.id === id) || {}).name || 'Unassigned';
+    gcard.style.display = '';
+    gcard.innerHTML = `<div class="row"><h2>Guest profile</h2><span class="sub">Reused for each visitor</span></div>
+      <div class="goalform">
+        <label>Name<input id="gName" value="${(u.name||'').replace(/"/g,'&quot;')}"></label>
+        <label>Height (ft)<input id="gFt" class="short" type="number" min="3" max="8" value="${ft}"></label>
+        <label>(in)<input id="gIn" class="short" type="number" min="0" max="11.5" step="0.5" value="${inch}"></label>
+        <label>Birth year<input id="gYear" class="short" type="number" min="1900" max="2025" value="${u.birthYear}" style="width:90px"></label>
+        <label>Sex<select id="gSex"><option value="female" ${u.sex==='female'?'selected':''}>Female</option><option value="male" ${u.sex==='male'?'selected':''}>Male</option></select></label>
+        <button class="btn primary" id="gProfSave">Save</button>
+      </div>
+      <div class="note">Set these before moving a reading here. Changing them later recalculates the guest's readings. Guest body fat and regions are estimates from the scale's electrode readings.</div>
+      <h2 style="margin-top:14px">Recent weigh-ins (last 6 hours)</h2>
+      ${others.length ? others.map(r => `<div class="claim"><span>${fmtDateTime(r.time)} · <b>${f1(r.weightLb)} lb</b> <span class="sub">filed under ${nameOf(r.user)}</span></span>
+        <button class="btn" onclick="post('/api/assign',{id:'${r.id}',user:'guest'})">This was the guest</button></div>`).join('')
+        : '<div class="note">No other weigh-ins in the last 6 hours. Have the guest step on, then come back here.</div>'}
+      ${all.length ? `<p style="margin-top:12px"><button class="btn" id="gClear">Start fresh for a new guest</button> <span class="sub">deletes ${all.length} guest reading${all.length>1?'s':''}</span></p>` : ''}`;
+    document.getElementById('gProfSave').onclick = async () => {
+      const heightIn = Number(document.getElementById('gFt').value) * 12 + Number(document.getElementById('gIn').value || 0);
+      const r = await fetch('/api/guest', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+        name: document.getElementById('gName').value, heightIn, birthYear: document.getElementById('gYear').value, sex: document.getElementById('gSex').value }) });
+      if (!r.ok) { alert((await r.json()).error || 'Could not save'); return; }
+      await load();
+    };
+    const clr = document.getElementById('gClear');
+    if (clr) clr.onclick = async () => {
+      if (!confirm('Delete all guest readings?')) return;
+      for (const r of all) await fetch('/api/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: r.id }) });
+      await load();
+    };
+  } else gcard.style.display = 'none';
+
+  // ---- headline stats
+  const st = document.getElementById('stats');
+  if (!last) { st.innerHTML = `<div class="empty" style="grid-column:1/-1">No weigh-ins for ${u.name} yet.</div>`; }
+  else {
+    const water = lastWith(all,'waterPct'), mus = lastWith(all,'muscleMassLb') || lastWith(all,'musclePct');
+    st.innerHTML = `
+      <div class="stat"><div class="label">Weight</div><div class="val">${f1(last.weightLb)} <small>lb</small></div><div class="chg">${change(all,'weightLb',7)}<br>${change(all,'weightLb',30)}</div></div>
+      <div class="stat"><div class="label">Body fat</div><div class="val">${comp?f1(comp.bodyFatPct):'—'} <small>%</small></div><div class="chg">${dComp?.fatLb!=null?f1(dComp.fatLb)+' lb fat'+(comp.fatSource==='estimated'?' · est.':''):''}<br>${change(all,'bodyFatPct',30)}</div></div>
+      <div class="stat"><div class="label">${mus && mus.muscleMassLb!=null?'Muscle':'Muscle %'}</div><div class="val">${mus?(mus.muscleMassLb!=null?f1(mus.muscleMassLb)+' <small>lb</small>':f1(mus.musclePct)+' <small>%</small>'):'—'}</div><div class="chg">${mus?change(all, mus.muscleMassLb!=null?'muscleMassLb':'musclePct',30,true):''}</div></div>
+      <div class="stat"><div class="label">BMI · Water</div><div class="val">${f1(bmi(last.weightLb,u.heightIn))}</div><div class="chg">${water?'Water '+f1(water.waterPct)+'%':''}<br>Last: ${fmtDateTime(last.time)}</div></div>`;
+  }
+
+  // ---- more readings
+  const lw = k => lastWith(all, k);
+  const extra = [
+    ['Visceral fat', 'visceralFat', f0, ''],
+    ['BMR', 'bmr', f0, ' kcal'],
+    ['Skeletal muscle', 'skeletalMusclePct', f1, ' %'],
+    ['Bone mass', 'boneMassLb', f1, ' lb'],
+    ['Metabolic age', 'metabolicAge', f0, ''],
+    ['Lean mass', null, f1, ' lb'],
+  ].filter(([, k]) => k ? lw(k) : dComp?.leanLb != null);
+  document.getElementById('moreCard').style.display = extra.length ? '' : 'none';
+  document.getElementById('more').innerHTML = extra.map(([label, k, fmt, unit]) => k
+    ? `<div class="stat"><div class="label">${label}</div><div class="val">${fmt(lw(k)[k])}<small>${unit}</small></div><div class="chg">${change(all,k,30, k==='skeletalMusclePct')}</div></div>`
+    : `<div class="stat"><div class="label">${label}</div><div class="val">${fmt(dComp.leanLb)}<small>${unit}</small></div><div class="chg">fat-free mass</div></div>`).join('');
+
+  // ---- goals
+  const g = goals();
+  const gc = document.getElementById('goalCard');
+  let goalHtml = `<div class="row"><h2>Goals</h2><span class="sub">Saved on this computer</span></div>
+    <div class="goalform">
+      <label>Goal weight (lb)<input id="gLb" type="number" step="0.5" inputmode="decimal" value="${g.goalLb ?? ''}" placeholder="e.g. 210"></label>
+      <label>Goal body fat (%)<input id="gBf" type="number" step="0.5" inputmode="decimal" value="${g.goalFatPct ?? ''}" placeholder="e.g. ${u.sex==='female'?28:20}"></label>
+      <button class="btn primary" id="gSave">Save</button>
+    </div>`;
+  if (last) {
+    const rows = [];
+    const wk = trend(all);
+    if (g.goalLb) {
+      const toGo = last.weightLb - g.goalLb;
+      const start = all[0].weightLb;
+      const done = start !== g.goalLb ? Math.max(0, Math.min(100, (start - last.weightLb) / (start - g.goalLb) * 100)) : 100;
+      rows.push(`<div class="prog"><div style="width:${done}%"></div></div>`);
+      rows.push(`<div class="row" style="margin-top:6px"><span><b>${f1(Math.abs(toGo))} lb</b> ${toGo > 0 ? 'to go' : 'past goal'}</span><span class="sub">started at ${f1(start)} lb</span></div>`);
+      if (wk != null && toGo > 0 && wk < -0.05) {
+        const weeks = toGo / -wk; const eta = new Date(Date.now() + weeks*7*864e5);
+        rows.push(`<div class="sub">At your 30-day pace (${f1(wk)} lb/week), about ${eta.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}.</div>`);
+      } else if (wk != null) {
+        rows.push(`<div class="sub">30-day pace: ${wk>0?'+':''}${f1(wk)} lb/week.</div>`);
+      } else rows.push(`<div class="sub">A pace and date show up after about 10 days of weigh-ins.</div>`);
+    }
+    if (dComp?.leanLb != null) {
+      const target = g.goalFatPct || null;
+      if (target) {
+        const tw = dComp.leanLb / (1 - target/100);
+        rows.push(`<div class="sub" style="margin-top:8px">At ${f1(target)}% body fat with today's lean mass (${f1(dComp.leanLb)} lb), you'd weigh about <b>${f1(tw)} lb</b>, losing ${f1(Math.max(0, dComp.fatLb - (tw - dComp.leanLb)))} lb of fat.</div>`);
+        if (g.goalLb) {
+          const bfAtGoal = (1 - dComp.leanLb / g.goalLb) * 100;
+          rows.push(`<div class="sub">At your goal weight, keeping today's lean mass, body fat would be about <b>${f1(bfAtGoal)}%</b>.</div>`);
+        }
+      }
+    }
+    goalHtml += rows.join('');
+  }
+  gc.innerHTML = goalHtml;
+  gc.style.display = u.guest ? 'none' : '';
+  document.getElementById('gSave').onclick = () => post('/api/settings', { user: u.id, goalLb: document.getElementById('gLb').value, goalFatPct: document.getElementById('gBf').value });
+
+  // ---- assessment
+  const ac = document.getElementById('assessCard');
+  if (!last) ac.innerHTML = '';
+  else {
+    const age = ageAt(u, last.time);
+    const h2 = u.heightIn * u.heightIn;
+    const wLo = 18.5*h2/703, wHi = 24.9*h2/703;
+    const band = bfBand(u, age);
+    const sr = SCALE_RANGES[u.sex] || {};
+    const water = lw('waterPct'), skm = lw('skeletalMusclePct'), visc = lw('visceralFat'), musR = lw('muscleMassLb');
+    let rows = '';
+    rows += barRow('Weight', `normal ${f0(wLo)}–${f0(wHi)} lb`, last.weightLb, '', wLo*0.7, Math.max(wHi*1.5, last.weightLb*1.05), [[wLo,'low'],[wHi,'normal'],[30*h2/703,'over'],[1e9,'very','Obese']], f0);
+    rows += barRow('BMI', 'normal 18.5–24.9', bmi(last.weightLb,u.heightIn), '', 15, 40, [[18.5,'low'],[25,'normal'],[30,'over'],[1e9,'very','Obese']]);
+    if (dComp?.bf != null) {
+      rows += barRow('Body fat', `healthy ${band[2]}–${band[3]-0.1}% (age ${age})`, dComp.bf, '%', 0, band[4]+15, [[band[2],'low'],[band[3],'normal'],[band[4],'over'],[1e9,'very','Obese']]);
+      const fLo = dComp.leanLb*band[2]/(100-band[2]), fHi = dComp.leanLb*(band[3]-0.1)/(100-band[3]+0.1);
+      rows += barRow('Fat mass', `healthy ${f0(fLo)}–${f0(fHi)} lb at your lean mass`, dComp.fatLb, '', 0, Math.max(fHi*2.5, dComp.fatLb*1.1), [[fLo,'low'],[fHi,'normal'],[fHi*1.5,'over'],[1e9,'very']], f0);
+    }
+    if (visc) rows += barRow('Visceral fat', 'normal 1–9', visc.visceralFat, '', 1, 30, [[10,'normal','Normal'],[15,'over','High'],[1e9,'very','Very high']], f0);
+    if (water && sr.waterPct) rows += barRow('Body water', `normal ${sr.waterPct[0]}–${sr.waterPct[1]}%`, water.waterPct, '%', 30, 65, [[sr.waterPct[0],'low'],[sr.waterPct[1],'normal'],[1e9,'over']]);
+    if (musR && sr.musclePctOfWeight) rows += barRow('Muscle', `normal ${sr.musclePctOfWeight[0]}–${sr.musclePctOfWeight[1]}% of weight`, musR.muscleMassLb/musR.weightLb*100, '%', 35, 75, [[sr.musclePctOfWeight[0],'low'],[sr.musclePctOfWeight[1],'normal'],[1e9,'over','Above']]);
+    if (skm && sr.skeletalMusclePct) rows += barRow('Skeletal muscle', `normal ${sr.skeletalMusclePct[0]}–${sr.skeletalMusclePct[1]}%`, skm.skeletalMusclePct, '%', 20, 50, [[sr.skeletalMusclePct[0],'low'],[sr.skeletalMusclePct[1],'normal'],[1e9,'over','Above']]);
+    const missing = u.sex === 'female' && !sr.waterPct ? '<div class="note">Water and muscle ranges for women get added once we have a reference report.</div>' : '';
+    ac.innerHTML = `<h2>Where you stand</h2><div class="sub">Latest reading, ${fmtDateTime((comp||last).time)}</div><div class="as">${rows}</div>${missing}
+      <div class="note">Ranges: BMI from WHO/NIH; body fat from Gallagher et al. (2000) for your age and sex; visceral fat on the scale's 1–59 rating; water and muscle from an Arboleaf app report.</div>`;
+  }
+
+  // ---- fat vs lean change
+  const cc = document.getElementById('changeCard');
+  const withComp = list.filter(r => r.bodyFatPct != null);
+  if (withComp.length >= 2) {
+    const a = derive(withComp[0], u), b = derive(withComp[withComp.length-1], u);
+    const dW = b.weight - a.weight, dF = b.fatLb - a.fatLb, dL = b.leanLb - a.leanLb;
+    const share = dW < -0.5 ? Math.round(dF / dW * 100) : null;
+    const span = state.days ? `last ${state.days} days` : 'all time';
+    const cell = (label, v, invert) => { const good = invert ? v > 0 : v < 0; return `<div class="stat"><div class="label">${label}</div><div class="val ${Math.abs(v)<0.1?'':good?'down':'up'}">${v>0?'+':''}${f1(v)}<small> lb</small></div></div>`; };
+    cc.innerHTML = `<h2>What changed</h2><div class="sub">${fmtDate(withComp[0].time)} to ${fmtDate(withComp[withComp.length-1].time)} (${span})</div>
+      <div class="stats" style="margin-top:10px">${cell('Weight', dW)}${cell('Fat', dF)}${cell('Lean mass', dL, true)}
+      <div class="stat"><div class="label">From fat</div><div class="val">${share!=null?Math.max(0,Math.min(100,share))+'<small>%</small>':'—'}</div><div class="chg">${share!=null?'of the weight lost':'shows once you\'ve lost weight'}</div></div></div>
+      <div class="note">Single readings bounce around with hydration. Compare trends over a few weeks, not day to day.</div>`;
+  } else cc.innerHTML = `<h2>What changed</h2><div class="note">Shows fat vs. lean change once there are two readings with body fat in the selected period.</div>`;
+
+  // ---- body regions
+  const bc = document.getElementById('bodyCard');
+  const segR = [...all].reverse().find(r => r.seg);
+  const sl = segLean(segR, u);
+  if (sl) {
+    const prev = all.filter(r => r.seg && new Date(r.time) <= Date.now() - 30*864e5).pop();
+    const pl = prev ? segLean(prev, u) : null;
+    const seg = (key, label) => `<div class="seg ${key==='tr'?'trunk':''}"><div class="label">${label}</div><div class="val">${f1(sl[key])}<small> lb</small></div>
+      <div class="chg">${pl && pl[key]!=null ? ((sl[key]-pl[key])>0?'+':'') + f1(sl[key]-pl[key]) + ' vs 30d' : '&nbsp;'}</div></div>`;
+    const bal = (l, r) => { if (l == null || r == null) return '—'; const d = (r - l) / ((r + l)/2) * 100; return Math.abs(d) < 3 ? `Balanced (${f1(Math.abs(d))}%)` : `${d>0?'Right':'Left'} ${f1(Math.abs(d))}% more`; };
+    bc.style.display = '';
+    bc.innerHTML = `<h2>Lean mass by region</h2><div class="sub">Estimated from the scale's electrode readings, ${fmtDateTime(segR.time)}</div>
+      <div class="body">${seg('la','Left arm')}${seg('tr','Torso')}${seg('ra','Right arm')}${seg('ll','Left leg')}${seg('rl','Right leg')}</div>
+      <div class="balance"><div><span>Arms</span><b>${bal(sl.la, sl.ra)}</b></div><div><span>Legs</span><b>${bal(sl.ll, sl.rl)}</b></div></div>
+      <div class="note">Estimates calibrated against one reference Arboleaf report. Best for watching trends and left/right balance; they won't match the app exactly. A difference under about 3–5% between sides is normal.</div>`;
+  } else bc.style.display = 'none';
+
+  // ---- charts
+  const labels = list.map(r => fmtDate(r.time));
+  const opts = { responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:'index',intersect:false},
+    plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ maxTicksLimit:6, color:'#8b97a5' }, grid:{display:false} }, y:{ ticks:{ color:'#8b97a5' }, grid:{ color:'rgba(139,151,165,.15)' } } } };
+  const ds = (key, goal) => {
+    const sets = [
+      { data:list.map(r=>r[key]), borderColor:accent+'55', backgroundColor:accent+'55', pointRadius:2, borderWidth:1, spanGaps:true, label:'Reading' },
+      { data:movingAvg(list,key), borderColor:accent, borderWidth:2.5, pointRadius:0, tension:.3, spanGaps:true, label:'7-reading avg' } ];
+    if (goal) sets.push({ data:list.map(()=>goal), borderColor:'#1a7f4b', borderDash:[6,4], borderWidth:1.5, pointRadius:0, label:'Goal' });
+    return sets;
+  };
+  wChart?.destroy(); fChart?.destroy();
+  if (window.Chart) {
+    wChart = new Chart(document.getElementById('wChart'), { type:'line', data:{ labels, datasets: ds('weightLb', g.goalLb) }, options: opts });
+    fChart = new Chart(document.getElementById('fChart'), { type:'line', data:{ labels, datasets: ds('bodyFatPct', g.goalFatPct) }, options: opts });
+  }
+
+  // ---- history
+  const rows = [...all].reverse().slice(0, state.showAll ? 1000 : 15);
+  document.getElementById('history').innerHTML = rows.length ? `<table><tr><th>When</th><th class="num">Lb</th><th class="num">Fat %</th><th class="num">Visc.</th><th></th></tr>
+    ${rows.map(r => `<tr><td>${fmtDateTime(r.time)}</td><td class="num">${f1(r.weightLb)}</td><td class="num">${f1(r.bodyFatPct)}${r.fatSource==='estimated'?'<span class="pill">*</span>':''}</td><td class="num">${r.visceralFat ?? '—'}</td>
+      <td style="text-align:right"><details><summary>Edit</summary>
+        ${state.users.filter(x=>x.id!==r.user).map(x=>`<button class="btn" onclick="post('/api/assign',{id:'${r.id}',user:'${x.id}'})">Move to ${x.name}</button>`).join('')}
+        <button class="btn" onclick="post('/api/assign',{id:'${r.id}',user:null})">Unassign</button>
+        <button class="btn" onclick="if(confirm('Delete this weigh-in?'))post('/api/delete',{id:'${r.id}'})">Delete</button>
+      </details></td></tr>`).join('')}</table>
+    ${all.length > 15 ? `<p style="text-align:center"><button class="btn" onclick="state.showAll=!state.showAll;render()">${state.showAll?'Show fewer':'Show all '+all.length}</button></p>` : ''}
+    ${rows.some(r=>r.fatSource==='estimated')?'<p class="pill">* estimated from impedance</p>':''}` : '<div class="empty">Nothing yet.</div>';
+}
+
+document.getElementById('ranges').onclick = e => {
+  if (!e.target.dataset.d) return;
+  state.days = Number(e.target.dataset.d);
+  document.querySelectorAll('#ranges button').forEach(b => b.classList.toggle('on', b === e.target));
+  render();
+};
+load();
+setInterval(() => { if (!document.activeElement || document.activeElement.tagName !== 'INPUT') load(); }, 30000);
+</script>
+</body>
+</html>

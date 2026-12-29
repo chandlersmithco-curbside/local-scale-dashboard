@@ -1,0 +1,28 @@
+{
+  "port": 8787,
+  "host": "0.0.0.0",
+  "incomingWeightUnit": "kg",
+  "maxDeviationLb": 15,
+  "referenceReadings": 5,
+  "scaleOwnerId": "person-a",
+  "users": [
+    {
+      "id": "person-a",
+      "name": "Person A",
+      "sex": "male",
+      "birthYear": 1985,
+      "heightIn": 70,
+      "seedLb": null,
+      "color": "#2a6fdb"
+    },
+    {
+      "id": "person-b",
+      "name": "Person B",
+      "sex": "female",
+      "birthYear": 1985,
+      "heightIn": 65,
+      "seedLb": null,
+      "color": "#d9480f"
+    }
+  ]
+}

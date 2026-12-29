@@ -1,0 +1,49 @@
+# BLE Scale Sync config for an Arboleaf CS10-series 8-electrode scale (QN protocol, CS10E-type firmware),
+# sending to the local dashboard. Copy to %LOCALAPPDATA%\ble-scale-sync\config.yaml and fill in.
+version: 1
+
+ble:
+  scale_mac: 'XX:XX:XX:XX:XX:XX'   # from: npm run scan
+  handler: auto
+  noble_driver: stoprocent         # prebuilt Windows driver, no Visual Studio needed
+  qn_user_key: 1000                # the key the vendor app registers user slot 1 with
+  qn_algorithm: 7                  # CS10E-type firmware
+
+scale:
+  weight_unit: lbs                 # what the scale DISPLAYS; exported masses are always kg
+  height_unit: in
+
+unknown_user: nearest
+out_of_range: warn
+
+users:
+  # The FIRST user must match the profile set up once in the vendor app
+  # (same height to the inch, birth date, sex). Only this user gets the scale's own body composition.
+  - name: Person A
+    slug: person-a
+    height: 70
+    birth_date: '1985-01-01'
+    gender: male
+    is_athlete: false
+    weight_range: { min: 75, max: 160 }    # kg
+    last_known_weight: 90                  # kg, updated automatically
+  - name: Person B
+    slug: person-b
+    height: 65
+    birth_date: '1985-01-01'
+    gender: female
+    is_athlete: false
+    weight_range: { min: 40, max: 75 }     # kg
+    last_known_weight: 65
+
+global_exporters:
+  - type: webhook
+    url: 'http://localhost:8787/ingest'
+
+runtime:
+  continuous_mode: true
+  scan_cooldown: 10
+  debug: false
+  watchdog_max_consecutive_failures: 0   # no supervisor on Windows: don't let the watchdog exit the app
+
+update_check: false

@@ -1,0 +1,22 @@
+--- a/src/scales/qn-scale/index.ts
++++ b/src/scales/qn-scale/index.ts
+@@ -89,7 +89,7 @@
+ import { unknown } from './dialects/unknown.js';
+ import * as va18 from './dialects/va18.js';
+ import * as va19 from './dialects/va19.js';
+-import { scaleCompositionPayload, type ScaleCompositionPin } from './own-composition.js';
++import { scaleCompositionPayload, pinSegmentKeys, type ScaleCompositionPin } from './own-composition.js';
+ import { QnLedger } from './stored-ledger.js';
+ import { QnSession } from './session.js';
+ import { UnitMap } from '../device-state.js';
+@@ -1742,6 +1742,9 @@
+     // WHEN a session ends), so an r1 far above the whole-body range still
+     // completes a reading - it just no longer produces a pinned 60 % as if it
+     // had been measured (#405).
+-    return biaPayload(reading, profile);
++    const out = biaPayload(reading, profile);
++    // LOCAL PATCH (scale-dashboard): keep the segment impedances for this user too.
++    if (pin) Object.assign(out as unknown as Record<string, number>, pinSegmentKeys(pin));
++    return out;
+   }
+ }

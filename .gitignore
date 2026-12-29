@@ -1,0 +1,9 @@
+config.json
+data/
+data-test/
+*.jsonl
+settings.json
+readings.json
+node_modules/
+ble-scale-sync/config.yaml
+sync.log
